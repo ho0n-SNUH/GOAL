@@ -1,0 +1,192 @@
+[
+  {
+    "original_caption": "Frontal chest radiograph demonstrates a large right upper lobe mass with irregular margins measuring approximately 4.5 cm. There is associated right hilar lymphadenopathy. The left lung is clear. No pleural effusion or pneumothorax. Heart size is normal.",
+    "original_filename": "chest_images/patient_001_frontal.jpg",
+    "segment": [
+      {
+        "caption": "Large right upper lobe mass with irregular margins measuring approximately 4.5 cm",
+        "filename": "chest_images_segments/patient_001_mass.jpg",
+        "similarity_score": 0.92,
+        "bbox_coordinates": {
+          "x1": 320,
+          "y1": 180,
+          "x2": 480,
+          "y2": 340,
+          "width": 160,
+          "height": 160
+        },
+        "finding_type": "mass",
+        "severity": "severe",
+        "clinical_importance": 2.8
+      },
+      {
+        "caption": "Right hilar lymphadenopathy",
+        "filename": "chest_images_segments/patient_001_lymph.jpg",
+        "similarity_score": 0.85,
+        "bbox_coordinates": {
+          "x1": 380,
+          "y1": 320,
+          "x2": 460,
+          "y2": 400,
+          "width": 80,
+          "height": 80
+        },
+        "finding_type": "lymphadenopathy",
+        "severity": "moderate",
+        "clinical_importance": 1.5
+      }
+    ]
+  },
+  {
+    "original_caption": "PA and lateral chest radiograph shows bilateral lower lobe consolidations consistent with pneumonia. Small right pleural effusion is present. No pneumothorax. Cardiac silhouette is within normal limits.",
+    "original_filename": "chest_images/patient_002_frontal.jpg",
+    "segment": [
+      {
+        "caption": "Bilateral lower lobe consolidations consistent with pneumonia",
+        "filename": "chest_images_segments/patient_002_pneumonia.jpg",
+        "similarity_score": 0.88,
+        "bbox_coordinates": {
+          "x1": 150,
+          "y1": 450,
+          "x2": 550,
+          "y2": 600,
+          "width": 400,
+          "height": 150
+        },
+        "finding_type": "pneumonia",
+        "severity": "moderate",
+        "clinical_importance": 2.0
+      },
+      {
+        "caption": "Small right pleural effusion",
+        "filename": "chest_images_segments/patient_002_effusion.jpg",
+        "similarity_score": 0.82,
+        "bbox_coordinates": {
+          "x1": 400,
+          "y1": 550,
+          "x2": 550,
+          "y2": 620,
+          "width": 150,
+          "height": 70
+        },
+        "finding_type": "pleural_effusion",
+        "severity": "mild",
+        "clinical_importance": 1.2
+      }
+    ]
+  },
+  {
+    "original_caption": "Portable AP chest radiograph demonstrates a large right-sided pneumothorax with near complete collapse of the right lung. There is shift of mediastinum to the left suggesting tension physiology. No pleural effusion. Left lung is clear.",
+    "original_filename": "chest_images/patient_003_portable.jpg",
+    "segment": [
+      {
+        "caption": "Large right-sided pneumothorax with near complete collapse of the right lung",
+        "filename": "chest_images_segments/patient_003_pneumothorax.jpg",
+        "similarity_score": 0.95,
+        "bbox_coordinates": {
+          "x1": 400,
+          "y1": 150,
+          "x2": 650,
+          "y2": 550,
+          "width": 250,
+          "height": 400
+        },
+        "finding_type": "tension_pneumothorax",
+        "severity": "critical",
+        "clinical_importance": 4.0
+      },
+      {
+        "caption": "Shift of mediastinum to the left",
+        "filename": "chest_images_segments/patient_003_mediastinal_shift.jpg",
+        "similarity_score": 0.78,
+        "bbox_coordinates": {
+          "x1": 250,
+          "y1": 250,
+          "x2": 400,
+          "y2": 450,
+          "width": 150,
+          "height": 200
+        },
+        "finding_type": "mediastinal_shift",
+        "severity": "severe",
+        "clinical_importance": 2.5
+      }
+    ]
+  },
+  {
+    "original_caption": "Frontal chest radiograph shows a 1.2 cm well-circumscribed nodule in the right middle lobe. No other pulmonary nodules or masses. Lungs are otherwise clear. No pleural effusion or pneumothorax. Heart size normal.",
+    "original_filename": "chest_images/patient_004_frontal.jpg",
+    "segment": [
+      {
+        "caption": "1.2 cm well-circumscribed nodule in the right middle lobe",
+        "filename": "chest_images_segments/patient_004_nodule.jpg",
+        "similarity_score": 0.90,
+        "bbox_coordinates": {
+          "x1": 420,
+          "y1": 280,
+          "x2": 460,
+          "y2": 320,
+          "width": 40,
+          "height": 40
+        },
+        "finding_type": "nodule",
+        "severity": "moderate",
+        "clinical_importance": 2.2
+      }
+    ]
+  },
+  {
+    "original_caption": "AP chest radiograph demonstrates cardiomegaly with cardiothoracic ratio of 0.58. There is bilateral pulmonary vascular congestion and interstitial edema consistent with congestive heart failure. Small bilateral pleural effusions. No pneumothorax.",
+    "original_filename": "chest_images/patient_005_ap.jpg",
+    "segment": [
+      {
+        "caption": "Cardiomegaly with cardiothoracic ratio of 0.58",
+        "filename": "chest_images_segments/patient_005_cardiomegaly.jpg",
+        "similarity_score": 0.89,
+        "bbox_coordinates": {
+          "x1": 220,
+          "y1": 320,
+          "x2": 480,
+          "y2": 520,
+          "width": 260,
+          "height": 200
+        },
+        "finding_type": "cardiomegaly",
+        "severity": "moderate",
+        "clinical_importance": 1.8
+      },
+      {
+        "caption": "Bilateral pulmonary vascular congestion and interstitial edema",
+        "filename": "chest_images_segments/patient_005_edema.jpg",
+        "similarity_score": 0.86,
+        "bbox_coordinates": {
+          "x1": 100,
+          "y1": 200,
+          "x2": 600,
+          "y2": 500,
+          "width": 500,
+          "height": 300
+        },
+        "finding_type": "edema",
+        "severity": "moderate",
+        "clinical_importance": 1.8
+      },
+      {
+        "caption": "Small bilateral pleural effusions",
+        "filename": "chest_images_segments/patient_005_effusions.jpg",
+        "similarity_score": 0.80,
+        "bbox_coordinates": {
+          "x1": 100,
+          "y1": 520,
+          "x2": 600,
+          "y2": 600,
+          "width": 500,
+          "height": 80
+        },
+        "finding_type": "pleural_effusion",
+        "severity": "mild",
+        "clinical_importance": 1.2
+      }
+    ]
+  }
+]
