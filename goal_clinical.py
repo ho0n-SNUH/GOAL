@@ -20,6 +20,20 @@ import math
 import random
 import wandb
 
+# Import clinical weights configuration
+from clinical_weights_config import (
+    FINDING_WEIGHTS,
+    SEVERITY_MULTIPLIERS,
+    NODULE_SIZE_THRESHOLDS,
+    NODULE_SIZE_MULTIPLIERS,
+    PNEUMOTHORAX_SIZE_THRESHOLDS,
+    PNEUMOTHORAX_SIZE_MULTIPLIERS,
+    WEIGHT_MIN,
+    WEIGHT_MAX,
+    WEIGHT_WARNING_HIGH,
+    WEIGHT_WARNING_LOW
+)
+
 torch.autograd.set_detect_anomaly(True)  # Enable anomaly detection
 
 def clip_loss(sim):
@@ -34,84 +48,60 @@ def get_clinical_importance_weight(finding_type, severity=None, bbox_area=None, 
     """
     Calculate clinical importance weight based on finding type, severity, and size.
 
+    IMPORTANT: These weights are initial heuristic estimates based on general clinical knowledge.
+    They should be validated and adjusted by radiologists before clinical use.
+    See clinical_weights_config.py for detailed rationale and references.
+
     Args:
         finding_type: Type of finding (e.g., 'nodule', 'pneumonia', 'effusion')
-        severity: Severity level ('mild', 'moderate', 'severe') if available
+        severity: Severity level ('mild', 'moderate', 'severe', 'critical') if available
         bbox_area: Area of bounding box in pixels
         image_size: Total image size (width, height)
 
     Returns:
         float: Clinical importance weight (higher = more important)
     """
-    # Base weights for different finding types (임상적 중요도)
-    FINDING_WEIGHTS = {
-        # Critical findings requiring immediate attention
-        'pneumothorax': 3.0,
-        'tension_pneumothorax': 4.0,
-        'large_pleural_effusion': 2.5,
-        'mass': 2.5,
-        'nodule': 2.0,
-
-        # Important findings
-        'pneumonia': 2.0,
-        'consolidation': 2.0,
-        'atelectasis': 1.5,
-        'cardiomegaly': 1.5,
-        'pleural_effusion': 1.8,
-
-        # Moderate findings
-        'infiltrate': 1.3,
-        'opacity': 1.2,
-        'edema': 1.5,
-
-        # Minor findings
-        'granuloma': 0.8,
-        'calcification': 0.7,
-        'normal': 0.5,
-
-        # Default for unknown findings
-        'unknown': 1.0,
-    }
-
-    # Get base weight
+    # Get base weight from config
     base_weight = FINDING_WEIGHTS.get(finding_type.lower(), FINDING_WEIGHTS['unknown'])
 
-    # Severity multiplier
+    # Severity multiplier from config
     severity_multiplier = 1.0
     if severity:
-        SEVERITY_WEIGHTS = {
-            'mild': 0.8,
-            'moderate': 1.0,
-            'severe': 1.5,
-            'critical': 2.0
-        }
-        severity_multiplier = SEVERITY_WEIGHTS.get(severity.lower(), 1.0)
+        severity_multiplier = SEVERITY_MULTIPLIERS.get(severity.lower(), 1.0)
 
     # Size-based adjustment for certain findings
     size_multiplier = 1.0
-    if bbox_area and image_size and finding_type.lower() in ['nodule', 'mass', 'pneumothorax']:
+    if bbox_area and image_size:
         relative_area = bbox_area / (image_size[0] * image_size[1])
 
         if finding_type.lower() in ['nodule', 'mass']:
-            # Larger nodules/masses are more concerning
-            if relative_area > 0.05:  # Large (>5% of image)
-                size_multiplier = 1.5
-            elif relative_area > 0.02:  # Medium (2-5%)
-                size_multiplier = 1.2
-            else:  # Small (<2%)
-                size_multiplier = 1.0
+            # Use Fleischner-inspired thresholds
+            if relative_area > NODULE_SIZE_THRESHOLDS['large']:
+                size_multiplier = NODULE_SIZE_MULTIPLIERS['large']
+            elif relative_area > NODULE_SIZE_THRESHOLDS['medium']:
+                size_multiplier = NODULE_SIZE_MULTIPLIERS['medium']
+            else:
+                size_multiplier = NODULE_SIZE_MULTIPLIERS['small']
 
-        elif finding_type.lower() == 'pneumothorax':
-            # Larger pneumothorax is more critical
-            if relative_area > 0.15:  # Large (>15%)
-                size_multiplier = 2.0
-            elif relative_area > 0.05:  # Medium (5-15%)
-                size_multiplier = 1.5
+        elif finding_type.lower() in ['pneumothorax', 'tension_pneumothorax']:
+            # Use pneumothorax size classification
+            if relative_area > PNEUMOTHORAX_SIZE_THRESHOLDS['large']:
+                size_multiplier = PNEUMOTHORAX_SIZE_MULTIPLIERS['large']
+            elif relative_area > PNEUMOTHORAX_SIZE_THRESHOLDS['moderate']:
+                size_multiplier = PNEUMOTHORAX_SIZE_MULTIPLIERS['moderate']
+            else:
+                size_multiplier = PNEUMOTHORAX_SIZE_MULTIPLIERS['small']
 
     final_weight = base_weight * severity_multiplier * size_multiplier
 
-    # Clip to reasonable range
-    return max(0.5, min(final_weight, 4.0))
+    # Log warning if weight is extreme
+    if final_weight > WEIGHT_WARNING_HIGH:
+        print(f"WARNING: High clinical weight {final_weight:.2f} for {finding_type} (severity: {severity})")
+    elif final_weight < WEIGHT_WARNING_LOW:
+        print(f"WARNING: Low clinical weight {final_weight:.2f} for {finding_type} (severity: {severity})")
+
+    # Clip to configured range
+    return max(WEIGHT_MIN, min(final_weight, WEIGHT_MAX))
 
 
 def get_anatomical_region_weight(bbox, image_size):

@@ -2,6 +2,24 @@
 
 이 문서는 **임상적 중요도를 고려한 TSL (Token-Segment Loss)** 구현에 대해 설명합니다.
 
+## ⚠️ 중요한 주의사항
+
+**현재 가중치는 초기 제안값이며, 실제 임상 연구나 전문가 합의를 거친 것이 아닙니다.**
+
+- ❌ 의학 문헌의 체계적 고찰을 통한 것이 아님
+- ❌ 방사선과 전문의의 검증을 거치지 않음
+- ❌ 실제 환자 결과(outcome)와의 상관관계를 분석하지 않음
+- ✅ 일반적인 임상 지식과 응급도/위험도를 기반으로 한 휴리스틱 값
+
+**실제 연구나 임상 적용 시 반드시**:
+1. 방사선과 전문의의 검토를 받으세요
+2. 다양한 가중치 설정으로 ablation study를 수행하세요
+3. 귀하의 데이터셋과 태스크에 맞게 조정하세요
+
+자세한 내용은 아래 "가중치 검증 및 조정 방법" 섹션을 참조하세요.
+
+---
+
 ## 📋 개요
 
 기존 TSL Loss는 모든 세그먼트를 동일하게 취급했지만, **의료 영상 분석에서는 병변의 임상적 중요도가 다릅니다**. 이 개선된 버전은 다음을 고려합니다:
@@ -261,18 +279,166 @@ loss_text = mse_loss(weighted_text_diag, clinical_weights)
 
 ---
 
+## 🔬 가중치 검증 및 조정 방법
+
+### ⚠️ 왜 검증이 필요한가?
+
+현재 가중치는 다음과 같은 한계가 있습니다:
+
+1. **주관적 설정**: 일반적인 의학 지식만으로 설정됨
+2. **데이터 부재**: 실제 환자 결과와의 상관관계 미검증
+3. **맥락 무시**: 기관, 환자군, 임상 세팅에 따라 중요도가 다를 수 있음
+4. **스케일 임의**: 1.0 vs 2.0의 의미가 명확하지 않음
+
+### 방법 1: 전문가 검토 (Expert Review)
+
+**단계**:
+1. 방사선과 전문의 2-3명에게 가중치 테이블 제시
+2. 각 소견의 상대적 중요도 평가 요청 (1-5 스케일)
+3. 평균 및 표준편차 계산
+4. 합의가 낮은 항목은 재논의
+
+**예시**:
+```python
+# 전문가 A, B, C의 평가
+expert_ratings = {
+    'tension_pneumothorax': [5, 5, 5],  # 평균 5.0, 합의 높음
+    'nodule': [3, 4, 3],                # 평균 3.3, 합의 중간
+    'opacity': [2, 3, 1],               # 평균 2.0, 합의 낮음 → 재논의 필요
+}
+```
+
+### 방법 2: 임상 데이터 기반 (Outcome-Based)
+
+**실제 환자 데이터 분석**:
+```python
+import pandas as pd
+
+# 예시: 30일 이내 재입원율로 가중치 계산
+clinical_outcomes = pd.DataFrame({
+    'finding': ['tension_pneumothorax', 'pneumonia', 'calcification'],
+    'readmission_rate': [0.15, 0.20, 0.02],
+    'mortality_rate': [0.05, 0.03, 0.00],
+    'icu_admission_rate': [0.30, 0.10, 0.01],
+})
+
+# Composite score 계산
+clinical_outcomes['weight'] = (
+    clinical_outcomes['readmission_rate'] * 2.0 +
+    clinical_outcomes['mortality_rate'] * 5.0 +
+    clinical_outcomes['icu_admission_rate'] * 3.0
+)
+
+# Normalize to 0.5-4.0 range
+min_w, max_w = clinical_outcomes['weight'].min(), clinical_outcomes['weight'].max()
+clinical_outcomes['normalized_weight'] = (
+    0.5 + (clinical_outcomes['weight'] - min_w) / (max_w - min_w) * 3.5
+)
+```
+
+### 방법 3: Chest ImaGenome Annotation 활용
+
+Chest ImaGenome의 기존 severity annotation 활용:
+```python
+# Chest ImaGenome의 "definitely abnormal" 등의 레이블 활용
+def get_weight_from_imagenome(finding_label, annotation_severity):
+    """
+    Args:
+        finding_label: e.g., "pulmonary nodule"
+        annotation_severity: "definitely abnormal", "probably abnormal", etc.
+    """
+    severity_map = {
+        'definitely abnormal': 1.5,
+        'probably abnormal': 1.2,
+        'possibly abnormal': 0.9,
+        'probably normal': 0.7,
+    }
+
+    base_weight = get_base_weight(finding_label)
+    return base_weight * severity_map.get(annotation_severity, 1.0)
+```
+
+### 방법 4: Ablation Study
+
+다양한 가중치 설정으로 실험:
+```bash
+# Experiment 1: Uniform weights (baseline)
+python goal_clinical.py --weight_config uniform
+
+# Experiment 2: Conservative weights (0.7-2.0)
+python goal_clinical.py --weight_config conservative
+
+# Experiment 3: Aggressive weights (0.3-5.0)
+python goal_clinical.py --weight_config aggressive
+
+# Experiment 4: Binary weights (critical vs non-critical)
+python goal_clinical.py --weight_config binary
+
+# Experiment 5: Current heuristic weights
+python goal_clinical.py --weight_config default
+```
+
+**성능 평가**:
+- 다운스트림 분류 정확도
+- 중요 병변 recall (예: pneumothorax detection recall)
+- False positive rate
+- 전문가가 평가한 "alignment quality"
+
+### 방법 5: 가이드라인 기반 조정
+
+**Fleischner Society Guidelines (2017) - 결절 관리**:
+```python
+def get_nodule_weight_by_fleischner(diameter_mm, patient_risk):
+    """
+    Based on Fleischner Society 2017 recommendations
+    """
+    if patient_risk == 'high':
+        if diameter_mm < 6:
+            return 1.5  # 6-12개월 추적
+        elif diameter_mm < 8:
+            return 2.0  # 3-6개월 추적
+        else:
+            return 2.5  # CT/PET, biopsy 고려
+    else:  # low risk
+        if diameter_mm < 6:
+            return 1.0  # 연간 추적
+        elif diameter_mm < 8:
+            return 1.5  # 6-12개월 추적
+        else:
+            return 2.2  # 3-6개월 추적
+```
+
+### 체크리스트
+
+실제 사용 전 다음을 확인하세요:
+
+- [ ] 방사선과 전문의 최소 1명 이상의 검토를 받았는가?
+- [ ] 귀하의 데이터셋에 맞게 가중치를 조정했는가?
+- [ ] Ablation study를 통해 최적 가중치 범위를 찾았는가?
+- [ ] 중요 병변(critical findings)의 검출 성능이 향상되었는가?
+- [ ] False positive가 과도하게 증가하지 않았는가?
+- [ ] 학습 안정성에 문제가 없는가? (loss divergence 등)
+
+---
+
 ## 🔧 커스터마이징
 
 ### 새로운 병변 유형 추가
 
-`goal_clinical.py`의 `FINDING_WEIGHTS` 딕셔너리에 추가:
+`clinical_weights_config.py`의 `FINDING_WEIGHTS` 딕셔너리에 추가:
 
 ```python
 FINDING_WEIGHTS = {
     # 기존 항목들...
-    'your_new_finding': 1.8,  # 가중치 설정
+    'your_new_finding': 1.8,  # 가중치 설정 (전문가 검토 후)
 }
 ```
+
+**가중치 설정 시 고려사항**:
+1. 기존 소견들과의 상대적 중요도
+2. 응급도 (즉각적 처치가 필요한가?)
+3. 예후 영향 (장기적 건강에 미치는 영향)
+4. 추가 검사 필요성
 
 ### 가중치 범위 조정
 
@@ -286,14 +452,41 @@ return max(0.5, min(final_weight, 4.0))  # 현재: 0.5 ~ 4.0
 
 ## 📚 참고자료
 
-### Chest ImaGenome Dataset
-- **논문**: "Chest ImaGenome Dataset: A Dataset of Chest X-ray Images with Scene Graphs"
-- **링크**: https://physionet.org/content/chest-imagenome/
+### 가중치 설정을 위한 주요 문헌
+
+1. **Fleischner Society Guidelines (2017)**
+   - "Guidelines for Management of Incidental Pulmonary Nodules Detected on CT Images"
+   - DOI: 10.1148/radiol.2017161659
+   - **사용처**: 결절 크기별 가중치
+
+2. **ACR Appropriateness Criteria**
+   - Acute Respiratory Illness in Immunocompetent Patients
+   - Routine Chest Radiography
+   - **사용처**: 각 소견의 임상적 중요도 평가
+
+3. **British Thoracic Society (2010)**
+   - "Pleural Disease Guideline"
+   - **사용처**: 기흉, 늑막삼출 크기 분류
+
+4. **Chest ImaGenome Dataset (2021)**
+   - "Chest ImaGenome Dataset for Clinical Reasoning"
+   - DOI: 10.1038/s41597-021-00863-5
+   - PhysioNet: https://physionet.org/content/chest-imagenome/
+   - **사용처**: Scene graph annotations, severity levels
+
+5. **RadFusion (2023)**
+   - "Benchmarking Performance and Fairness for Multimodal Pulmonary Embolism Detection"
+   - **관련성**: Clinical importance weighting in medical imaging
 
 ### 관련 연구
 - GOAL: Global-local Object Alignment Learning
 - Token-Segment Alignment for Vision-Language Models
 - Clinical Importance Weighting in Medical Image Analysis
+
+### 추가 읽을거리
+- "Clinical Decision Support Systems: A Review" (2019)
+- "Radiology Report Quality: A Review of the Literature" (2020)
+- "Artificial Intelligence in Medical Imaging: Opportunities and Challenges" (2022)
 
 ---
 
